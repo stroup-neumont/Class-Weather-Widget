@@ -1,29 +1,73 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+# Pipeline: test -> smoke test -> deploy (each stage must pass before the next runs)
+name: Test and deploy weather widget
 
 on:
   # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
+  # Runs test + smoke test (but does NOT deploy) on pull requests
+  pull_request:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
+  # 1. Test: fast checks on the source code
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Required files exist
+        run: |
+          for f in index.html forecast.html style.css scripts/config.js scripts/weather.js scripts/forecast.js; do
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+          done
+      - name: JavaScript syntax check
+        run: |
+          for f in scripts/*.js; do
+            node --check "$f"
+          done
+
+  # 2. Smoke test: serve the site on the runner and make sure the pages load
+  smoke-test:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start a local web server
+        run: |
+          python3 -m http.server 8080 &
+          sleep 2
+      - name: Pages return 200 with the right content
+        run: |
+          URL="http://localhost:8080"
+          curl -fsS "$URL/" | grep -q "Wonderful Weather Widget - Today"
+          curl -fsS "$URL/forecast.html" | grep -q "Wonderful Weather Widget - 5-Day Forecast"
+          curl -fsS "$URL/style.css" > /dev/null
+          for f in config.js weather.js forecast.js; do
+            curl -fsS "$URL/scripts/$f" > /dev/null
+          done
+          echo "Smoke test passed"
+
+  # 3. Deploy: only on main, only if test AND smoke test passed
   deploy:
+    needs: smoke-test
+    if: github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; don't cancel one already in progress
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -37,6 +81,20 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           # Upload entire repository
+          path: '.'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+      # Quick post-deploy check: catches problems the local smoke test can't
+      # (Pages settings, wrong URL/base path, deploy didn't actually go live)
+      - name: Verify live site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          URL="${PAGE_URL%/}"
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors "$URL/" \
+            | grep -q "Wonderful Weather Widget - Today"
+          echo "Live site verified at $URL"
           path: '.'
       - name: Deploy to GitHub Pages
         id: deployment
