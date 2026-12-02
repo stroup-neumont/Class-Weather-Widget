@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
             handleSearch();
         }
     });
-);
+});
 
 // Handle search
 function handleSearch() {
