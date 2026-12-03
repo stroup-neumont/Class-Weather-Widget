@@ -1,15 +1,11 @@
-// Weather Widget - Today's Weather Script
-const API_KEY = config.WEATHER_API_KEY;
 const DEFAULT_CITY = 'Salt Lake City';
 
-// DOM Elements
 const cityInput = document.getElementById('cityInput');
 const searchBtn = document.getElementById('searchBtn');
 const loading = document.getElementById('loading');
 const error = document.getElementById('error');
 const todayWeather = document.getElementById('todayWeather');
 
-// Weather condition to background mapping
 const weatherBackgrounds = {
     'Clear': { day: 'clear-day', night: 'clear-night' },
     'Clouds': { day: 'clouds', night: 'clouds' },
@@ -22,16 +18,12 @@ const weatherBackgrounds = {
     'Haze': { day: 'mist', night: 'mist' }
 };
 
-// Initialize
 document.addEventListener('DOMContentLoaded', () => {
-    // Load last searched city from localStorage or use default
     const lastCity = localStorage.getItem('lastCity') || DEFAULT_CITY;
     cityInput.value = lastCity;
     
-    // Fetch weather for the city
     fetchWeather(lastCity);
     
-    // Set up event listeners
     searchBtn.addEventListener('click', handleSearch);
     cityInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
@@ -40,7 +32,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Handle search
 function handleSearch() {
     const city = cityInput.value.trim();
     if (city) {
@@ -51,13 +42,12 @@ function handleSearch() {
     }
 }
 
-// Fetch weather data
 async function fetchWeather(city) {
     showLoading();
     hideError();
     
     try {
-        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=imperial`;
+        const url = `/api/weather?type=weather&city=${encodeURIComponent(city)}`;
         const response = await fetch(url);
         
         if (!response.ok) {
@@ -78,50 +68,40 @@ async function fetchWeather(city) {
     }
 }
 
-// Display weather data
 function displayWeather(data) {
-    // Update city name and date
     document.getElementById('cityName').textContent = `${data.name}, ${data.sys.country}`;
     document.getElementById('currentDate').textContent = formatDate(new Date());
     
-    // Update main weather display
     const iconUrl = `https://openweathermap.org/img/wn/${data.weather[0].icon}@4x.png`;
     document.getElementById('weatherIcon').src = iconUrl;
     document.getElementById('weatherIcon').alt = data.weather[0].description;
     document.getElementById('currentTemp').textContent = `${Math.round(data.main.temp)}°F`;
     document.getElementById('weatherDesc').textContent = data.weather[0].description;
     
-    // Update weather details
     document.getElementById('feelsLike').textContent = `${Math.round(data.main.feels_like)}°F`;
     document.getElementById('humidity').textContent = `${data.main.humidity}%`;
     document.getElementById('windSpeed').textContent = `${Math.round(data.wind.speed)} mph`;
     document.getElementById('visibility').textContent = `${Math.round(data.visibility / 1609.34)} mi`;
     
-    // Update sunrise and sunset
     const sunrise = new Date(data.sys.sunrise * 1000);
     const sunset = new Date(data.sys.sunset * 1000);
     document.getElementById('sunrise').textContent = formatTime(sunrise);
     document.getElementById('sunset').textContent = formatTime(sunset);
     
-    // Show weather display and hide loading
     todayWeather.style.display = 'block';
     hideLoading();
 }
 
-// Update background based on weather
 function updateBackground(weatherMain, iconCode) {
     const isNight = iconCode.includes('n');
     const backgrounds = weatherBackgrounds[weatherMain] || weatherBackgrounds['Clear'];
     const backgroundClass = isNight ? backgrounds.night : backgrounds.day;
     
-    // Remove all weather background classes
     document.body.className = '';
     
-    // Add the appropriate background class
     document.body.classList.add(backgroundClass);
 }
 
-// Format date
 function formatDate(date) {
     const options = { 
         weekday: 'long', 
@@ -132,7 +112,6 @@ function formatDate(date) {
     return date.toLocaleDateString('en-US', options);
 }
 
-// Format time
 function formatTime(date) {
     return date.toLocaleTimeString('en-US', { 
         hour: 'numeric', 
@@ -141,29 +120,24 @@ function formatTime(date) {
     });
 }
 
-// Show loading state
 function showLoading() {
     loading.style.display = 'block';
     todayWeather.style.display = 'none';
 }
 
-// Hide loading state
 function hideLoading() {
     loading.style.display = 'none';
 }
 
-// Show error message
 function showError(message) {
     error.textContent = `⚠️ ${message}`;
     error.style.display = 'block';
 }
 
-// Hide error message
 function hideError() {
     error.style.display = 'none';
 }
 
-// Add fun animation when page loads
 window.addEventListener('load', () => {
     const elements = document.querySelectorAll('.detail-card, .sun-card');
     elements.forEach((el, index) => {

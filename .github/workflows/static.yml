@@ -26,12 +26,15 @@ jobs:
           node-version: '22'
       - name: Required files exist
         run: |
-          for f in index.html forecast.html style.css scripts/config.js scripts/weather.js scripts/forecast.js; do
+          for f in index.html forecast.html style.css api/weather.js scripts/weather.js scripts/forecast.js; do
             test -f "$f" || { echo "Missing $f"; exit 1; }
           done
+      - name: No API key committed
+        run: |
+          test ! -f scripts/config.js || { echo "scripts/config.js must not be committed"; exit 1; }
       - name: JavaScript syntax check
         run: |
-          for f in scripts/*.js; do
+          for f in scripts/*.js api/*.js; do
             node --check "$f"
           done
 
@@ -52,7 +55,7 @@ jobs:
           curl -fsS "$URL/" | grep -q "Wonderful Weather Widget - Today"
           curl -fsS "$URL/forecast.html" | grep -q "Wonderful Weather Widget - 5-Day Forecast"
           curl -fsS "$URL/style.css" > /dev/null
-          for f in config.js weather.js forecast.js; do
+          for f in weather.js forecast.js; do
             curl -fsS "$URL/scripts/$f" > /dev/null
           done
           echo "Smoke test passed"

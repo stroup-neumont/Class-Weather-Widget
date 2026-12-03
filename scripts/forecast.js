@@ -1,5 +1,4 @@
 // Weather Widget - 5-Day Forecast Script
-const API_KEY = config.WEATHER_API_KEY;
 const DEFAULT_CITY = 'Salt Lake City';
 
 // DOM Elements
@@ -58,7 +57,7 @@ async function fetchForecast(city) {
     hideError();
     
     try {
-        const url = `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=imperial`;
+        const url = `/api/weather?type=forecast&city=${encodeURIComponent(city)}`;
         const response = await fetch(url);
         
         if (!response.ok) {
