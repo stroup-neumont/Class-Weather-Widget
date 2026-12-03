@@ -1,11 +1,11 @@
-# Pipeline: test -> smoke test -> deploy (each stage must pass before the next runs)
-name: Test and deploy weather widget
+# Pipeline: test -> smoke test (each stage must pass before the next runs). Vercel handles deployment.
+name: Test weather widget
 
 on:
   # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-  # Runs test + smoke test (but does NOT deploy) on pull requests
+  # Runs on pull requests
   pull_request:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -59,42 +59,3 @@ jobs:
             curl -fsS "$URL/scripts/$f" > /dev/null
           done
           echo "Smoke test passed"
-
-  # 3. Deploy: only on main, only if test AND smoke test passed
-  deploy:
-    needs: smoke-test
-    if: github.event_name != 'pull_request'
-    permissions:
-      pages: write
-      id-token: write
-    # One deployment at a time; don't cancel one already in progress
-    concurrency:
-      group: "pages"
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # Upload entire repository
-          path: '.'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
-      # Quick post-deploy check: catches problems the local smoke test can't
-      # (Pages settings, wrong URL/base path, deploy didn't actually go live)
-      - name: Verify live site
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          URL="${PAGE_URL%/}"
-          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors "$URL/" \
-            | grep -q "Wonderful Weather Widget - Today"
-          echo "Live site verified at $URL"
